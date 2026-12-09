@@ -8,7 +8,6 @@ import '../../../core/services/app_services.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 import '../../../data/levels/level_catalog.dart';
-import '../../../data/repositories/game_repository.dart';
 import '../../puzzle/screens/game_screen.dart';
 
 class LevelPreviewScreen extends ConsumerWidget {
@@ -23,10 +22,9 @@ class LevelPreviewScreen extends ConsumerWidget {
     final favorites = ref.watch(favoritesProvider).valueOrNull ?? const <int>{};
     final active = ref.watch(activeProvider).valueOrNull ?? const <ActivePuzzleRow>[];
     final settings = ref.watch(settingsProvider);
-    final unlockedThrough = GameRepository.unlockedThrough(progress, catalog.levels.length);
     final row = progress[id];
     final done = row?.completed ?? false;
-    final playable = done || id <= unlockedThrough;
+    final playable = done || ref.watch(unlocksProvider).isPlayable(level);
     final saved = active.where((a) => a.puzzleKey == 'campaign:$id').firstOrNull;
     final isFav = favorites.contains(id);
     final t = context.tokens;
@@ -47,7 +45,7 @@ class LevelPreviewScreen extends ConsumerWidget {
         GestureDetector(
           onTap: playable ? () => _showFull(context, level) : null,
           child: AspectRatio(
-            aspectRatio: 4 / 3,
+            aspectRatio: level.orientation.aspectRatio,
             child: Stack(fit: StackFit.expand, children: [
               Art(level.image, radius: AppTokens.radiusL, dim: !playable, cacheWidth: 900),
               if (!playable) const Center(child: CircleAvatar(radius: 26, backgroundColor: Color(0xAA2A2438), child: Icon(Icons.lock_rounded, color: Colors.white))),
@@ -103,7 +101,7 @@ class LevelPreviewScreen extends ConsumerWidget {
 
   void _showFull(BuildContext context, PuzzleLevel level) => showDialog(
         context: context,
-        builder: (_) => Dialog(insetPadding: const EdgeInsets.all(12), clipBehavior: Clip.antiAlias, child: InteractiveViewer(maxScale: 5, child: AspectRatio(aspectRatio: 4 / 3, child: Image.asset(level.image, fit: BoxFit.cover)))),
+        builder: (_) => Dialog(insetPadding: const EdgeInsets.all(12), clipBehavior: Clip.antiAlias, child: InteractiveViewer(maxScale: 5, child: AspectRatio(aspectRatio: level.orientation.aspectRatio, child: Image.asset(level.image, fit: BoxFit.cover)))),
       );
 }
 

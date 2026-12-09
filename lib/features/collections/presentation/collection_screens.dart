@@ -7,7 +7,6 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_services.dart';
 import '../../../core/widgets/common.dart';
 import '../../../data/levels/level_catalog.dart';
-import '../../../data/repositories/game_repository.dart';
 
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
@@ -21,17 +20,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalog = ref.watch(catalogProvider);
+    final catalog = ref.watch(visibleCatalogProvider);
     final progress = ref.watch(progressProvider).valueOrNull ?? const <int, ProgressRow>{};
-    final unlocked = GameRepository.unlockedThrough(progress, catalog.levels.length);
+    final unlocks = ref.watch(unlocksProvider);
     int doneIn(PuzzleCollection c) => catalog.levelsOf(c).where((l) => progress[l.id]?.completed ?? false).length;
+    int totalIn(PuzzleCollection c) => catalog.levelsOf(c).length;
+    bool lockedIn(PuzzleCollection c) => !catalog.levelsOf(c).any(unlocks.isPlayable);
 
     bool matches(PuzzleCollection c) {
       final done = doneIn(c);
       return switch (_filter) {
-        'In progress' => done > 0 && done < 50,
-        'Completed' => done == 50,
-        'Locked' => c.firstLevel > unlocked,
+        'In progress' => done > 0 && done < totalIn(c),
+        'Completed' => done == totalIn(c),
+        'Locked' => lockedIn(c),
         _ => true,
       };
     }
@@ -84,7 +85,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             sliver: SliverList.separated(
               itemCount: shown.length,
               separatorBuilder: (_, _) => const SizedBox(height: 14),
-              itemBuilder: (_, i) => _CollectionCard(shown[i], done: doneIn(shown[i]), locked: shown[i].firstLevel > unlocked),
+              itemBuilder: (_, i) => _CollectionCard(shown[i], done: doneIn(shown[i]), total: totalIn(shown[i]), locked: lockedIn(shown[i])),
             ),
           ),
         ],
@@ -94,9 +95,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 }
 
 class _CollectionCard extends StatelessWidget {
-  const _CollectionCard(this.c, {required this.done, required this.locked});
+  const _CollectionCard(this.c, {required this.done, required this.total, required this.locked});
   final PuzzleCollection c;
-  final int done;
+  final int done, total;
   final bool locked;
 
   @override
@@ -116,14 +117,17 @@ class _CollectionCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.title, style: context.text.titleLarge?.copyWith(fontSize: 18)),
+                Row(children: [
+                  if (c.orientation == LevelOrientation.portrait) ...[Icon(Icons.stay_current_portrait_rounded, size: 18, color: context.tokens.primary), const SizedBox(width: 4)],
+                  Expanded(child: Text(c.title, style: context.text.titleLarge?.copyWith(fontSize: 18))),
+                ]),
                 const SizedBox(height: 3),
                 Text(c.description, style: context.text.bodySmall),
                 const SizedBox(height: 9),
                 Row(children: [
-                  Expanded(child: ProgressBar(value: done / 50)),
+                  Expanded(child: ProgressBar(value: total == 0 ? 0 : done / total)),
                   const SizedBox(width: 10),
-                  Text('$done / 50 · ${(done * 2)}%', style: context.text.labelSmall),
+                  Text('$done / $total · ${total == 0 ? 0 : (done * 100 / total).round()}%', style: context.text.labelSmall),
                 ]),
               ]),
             ),
@@ -143,8 +147,12 @@ class CollectionScreen extends ConsumerWidget {
     final levels = catalog.levelsOf(c);
     final progress = ref.watch(progressProvider).valueOrNull ?? const <int, ProgressRow>{};
     final done = levels.where((l) => progress[l.id]?.completed ?? false).length;
-    final unlocked = GameRepository.unlockedThrough(progress, catalog.levels.length);
-    final locked = levels.where((l) => l.id > unlocked).length;
+    final unlocks = ref.watch(unlocksProvider);
+    final locked = levels.where((l) => !unlocks.isPlayable(l)).length;
+    final chapters = <int, List<PuzzleLevel>>{};
+    for (final l in levels) {
+      (chapters[l.tier] ??= []).add(l);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: CustomScrollView(slivers: [
@@ -156,22 +164,22 @@ class CollectionScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Text(c.description, style: context.text.bodyMedium),
               const SizedBox(height: 10),
-              ProgressBar(value: done / levels.length),
+              ProgressBar(value: levels.isEmpty ? 0 : done / levels.length),
               const SizedBox(height: 5),
               Text('$done of ${levels.length} complete · $locked locked', style: context.text.bodySmall),
             ]),
           ),
         ),
-        for (var ch = 0; ch < 5; ch++) ...[
+        for (final ch in chapters.values) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Text('Chapter ${levels[ch * 10].tier} · ${levels[ch * 10].pieceCount} pieces', style: context.text.titleMedium),
+              child: Text('Chapter ${ch.first.tier} · ${ch.first.pieceCount} pieces', style: context.text.titleMedium),
             ),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverGrid.builder(gridDelegate: levelGridDelegate(context), itemCount: 10, itemBuilder: (_, i) => LevelTile(levels[ch * 10 + i])),
+            sliver: SliverGrid.builder(gridDelegate: levelGridDelegate(context), itemCount: ch.length, itemBuilder: (_, i) => LevelTile(ch[i])),
           ),
         ],
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -180,7 +188,7 @@ class CollectionScreen extends ConsumerWidget {
   }
 }
 
-/// All 500 levels by 10-level chapter, instead of one enormous map.
+/// Every listed level by 10-level chapter, instead of one enormous map.
 class ChapterMapScreen extends ConsumerStatefulWidget {
   const ChapterMapScreen({super.key});
   @override
@@ -192,11 +200,14 @@ class _ChapterMapScreenState extends ConsumerState<ChapterMapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalog = ref.watch(catalogProvider);
-    final progress = ref.watch(progressProvider).valueOrNull ?? const <int, ProgressRow>{};
-    final unlocked = GameRepository.unlockedThrough(progress, catalog.levels.length);
-    final tier = _tier ?? (unlocked + 9) ~/ 10;
+    final catalog = ref.watch(visibleCatalogProvider);
+    final unlocks = ref.watch(unlocksProvider);
+    final filter = ref.watch(settingsProvider).orientationFilter;
+    final currentId = unlocks.current[filter == OrientationFilter.portrait ? LevelOrientation.portrait : LevelOrientation.landscape];
+    final currentTier = currentId == null ? 1 : ref.watch(catalogProvider).level(currentId).tier;
+    final tier = _tier ?? currentTier;
     final levels = catalog.levels.where((l) => l.tier == tier).toList();
+    final openTiers = {for (final l in catalog.levels) if (unlocks.isPlayable(l)) l.tier};
     final t = context.tokens;
     return Scaffold(
       appBar: AppBar(title: const Text('Chapter map')),
@@ -211,7 +222,7 @@ class _ChapterMapScreenState extends ConsumerState<ChapterMapScreen> {
             itemBuilder: (context, i) {
               final n = i + 1;
               final sel = n == tier;
-              final open = (n - 1) * 10 + 1 <= unlocked;
+              final open = openTiers.contains(n);
               return GestureDetector(
                 onTap: () => setState(() => _tier = n),
                 child: Container(
@@ -231,7 +242,7 @@ class _ChapterMapScreenState extends ConsumerState<ChapterMapScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Align(alignment: Alignment.centerLeft, child: Text('Levels ${levels.first.id}–${levels.last.id} · ${levels.first.pieceCount} pieces · ${levels.first.difficulty}', style: context.text.titleSmall)),
+          child: Align(alignment: Alignment.centerLeft, child: Text(levels.isEmpty ? 'No puzzles in chapter $tier yet' : '${levels.length} puzzles · ${levels.first.pieceCount} pieces · ${levels.first.difficulty}', style: context.text.titleSmall)),
         ),
         Expanded(child: GridView.builder(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), gridDelegate: levelGridDelegate(context), itemCount: levels.length, itemBuilder: (_, i) => LevelTile(levels[i]))),
       ]),

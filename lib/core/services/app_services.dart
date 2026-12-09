@@ -28,13 +28,15 @@ class AppSettings {
     this.showTimer = true,
     this.rotation = false,
     this.showGuide = true,
+    this.orientationFilter = OrientationFilter.both,
   });
 
   final bool onboarded, musicOn, soundOn, haptics, showTimer, rotation, showGuide;
   final String themeId, mode;
   final double musicVolume, soundVolume;
+  final OrientationFilter orientationFilter;
 
-  AppSettings copyWith({bool? onboarded, String? themeId, String? mode, bool? musicOn, bool? soundOn, double? musicVolume, double? soundVolume, bool? haptics, bool? showTimer, bool? rotation, bool? showGuide}) => AppSettings(
+  AppSettings copyWith({bool? onboarded, String? themeId, String? mode, bool? musicOn, bool? soundOn, double? musicVolume, double? soundVolume, bool? haptics, bool? showTimer, bool? rotation, bool? showGuide, OrientationFilter? orientationFilter}) => AppSettings(
         onboarded: onboarded ?? this.onboarded,
         themeId: themeId ?? this.themeId,
         mode: mode ?? this.mode,
@@ -46,6 +48,7 @@ class AppSettings {
         showTimer: showTimer ?? this.showTimer,
         rotation: rotation ?? this.rotation,
         showGuide: showGuide ?? this.showGuide,
+        orientationFilter: orientationFilter ?? this.orientationFilter,
       );
 }
 
@@ -67,6 +70,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
       showTimer: _prefs.getBool('showTimer') ?? true,
       rotation: _prefs.getBool('rotation') ?? false,
       showGuide: _prefs.getBool('showGuide') ?? true,
+      orientationFilter: OrientationFilter.fromName(_prefs.getString('orientationFilter')),
     );
   }
 
@@ -83,7 +87,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       ..setBool('haptics', next.haptics)
       ..setBool('showTimer', next.showTimer)
       ..setBool('rotation', next.rotation)
-      ..setBool('showGuide', next.showGuide);
+      ..setBool('showGuide', next.showGuide)
+      ..setString('orientationFilter', next.orientationFilter.name);
   }
 }
 
@@ -201,6 +206,9 @@ final catalogProvider = Provider<LevelCatalog>((ref) => throw UnimplementedError
 final databaseProvider = Provider<AppDatabase>((ref) => throw UnimplementedError('override at startup'));
 final repoProvider = Provider<GameRepository>((ref) => GameRepository(ref.watch(databaseProvider), ref.watch(catalogProvider)));
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+/// The catalog trimmed to the orientation chosen in Settings, for lists and browsing.
+final visibleCatalogProvider = Provider<LevelCatalog>((ref) => ref.watch(catalogProvider).filtered(ref.watch(settingsProvider).orientationFilter));
+final unlocksProvider = Provider<Unlocks>((ref) => Unlocks(ref.watch(catalogProvider), ref.watch(progressProvider).valueOrNull ?? const <int, ProgressRow>{}));
 final audioProvider = Provider<AudioService>((ref) => AudioService(() => ref.read(settingsProvider)));
 
 final progressProvider = StreamProvider((ref) => ref.watch(repoProvider).watchProgress());

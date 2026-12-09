@@ -55,7 +55,7 @@ class _DailyScreenState extends ConsumerState<DailyScreen> {
         Row(children: [Expanded(child: Text('Daily puzzle', style: context.text.headlineSmall)), const CoinBadge()]),
         Text(DateFormat.yMMMMEEEEd().format(todayDate), style: context.text.bodySmall),
         const SizedBox(height: 12),
-        AspectRatio(aspectRatio: 4 / 3, child: Art(level.image, radius: AppTokens.radiusL, cacheWidth: 900)),
+        AspectRatio(aspectRatio: level.orientation.aspectRatio, child: Art(level.image, radius: AppTokens.radiusL, cacheWidth: 900)),
         const SizedBox(height: 10),
         Text(level.title, style: context.text.titleLarge),
         const SizedBox(height: 10),

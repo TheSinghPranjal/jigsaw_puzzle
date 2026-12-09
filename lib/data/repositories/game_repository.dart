@@ -112,6 +112,15 @@ class GameRepository {
     return next > total ? total : next;
   }
 
+  /// The playable frontier of one track: its first level not yet completed,
+  /// or its last level once the whole track is done. Null for an empty track.
+  static int? currentInTrack(List<PuzzleLevel> track, Map<int, ProgressRow> progress) {
+    for (final l in track) {
+      if (!(progress[l.id]?.completed ?? false)) return l.id;
+    }
+    return track.isEmpty ? null : track.last.id;
+  }
+
   Future<CompletionResult> completeLevel(PuzzleSetup setup, {required int runId, required int seconds, required int hints}) {
     final l = setup.level;
     return db.transaction(() async {
@@ -153,7 +162,7 @@ class GameRepository {
           .map((r) => r.read(db.puzzleProgress.levelId.count())!)
           .getSingle();
       String? completedCollection;
-      if (done == col.lastLevel - col.firstLevel + 1) {
+      if (done == catalog.levelsOf(col).length) {
         final before = lines.length;
         await add('collection:${col.id}', 'collection', 'collection:${col.id}', Scoring.collectionCoins, 'Collection complete');
         if (lines.length > before) completedCollection = col.title;
@@ -173,7 +182,7 @@ class GameRepository {
         lines: lines,
         newAchievements: newly,
         alreadyRecorded: seen != null,
-        nextLevel: l.id < catalog.levels.length ? l.id + 1 : null,
+        nextLevel: catalog.next(l)?.id,
         collectionCompleted: completedCollection,
       );
     });
@@ -188,7 +197,11 @@ class GameRepository {
   // ---------- daily ----------
 
   String get todayKey => dateKey(_clock());
-  PuzzleLevel dailyLevel(String date) => catalog.level(dailyLevelFor(date, catalog.levels.length));
+  /// Dailies draw from the landscape track so a date always maps to the same picture.
+  PuzzleLevel dailyLevel(String date) {
+    final pool = catalog.track(LevelOrientation.landscape);
+    return pool[dailyLevelFor(date, pool.length) - 1];
+  }
   Stream<List<DailyRow>> watchDailies() => (db.select(db.dailyPuzzles)..orderBy([(t) => OrderingTerm.desc(t.date)])).watch();
 
   /// Only ever writes the daily tables and ledger; campaign unlocks are
@@ -355,4 +368,22 @@ class GameRepository {
         await (db.update(db.achievementStates)..where((t) => t.achievementId.equals(def.id))).write(const AchievementStatesCompanion(claimed: Value(true)));
         return ok;
       });
+}
+
+/// Which levels the player may open. Landscape and portrait levels are
+/// separate tracks, and each unlocks one level at a time on its own.
+class Unlocks {
+  Unlocks(LevelCatalog catalog, this.progress) : current = {for (final o in LevelOrientation.values) o: GameRepository.currentInTrack(catalog.track(o), progress)};
+
+  final Map<int, ProgressRow> progress;
+  final Map<LevelOrientation, int?> current;
+
+  bool isCompleted(int id) => progress[id]?.completed ?? false;
+
+  bool isPlayable(PuzzleLevel l) {
+    final c = current[l.orientation];
+    return isCompleted(l.id) || (c != null && l.id <= c);
+  }
+
+  bool isCurrent(PuzzleLevel l) => current[l.orientation] == l.id;
 }
