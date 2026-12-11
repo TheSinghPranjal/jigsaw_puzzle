@@ -8,9 +8,11 @@ import 'package:jigsaw_puzzle/data/levels/level_catalog.dart';
 import 'package:jigsaw_puzzle/data/repositories/game_repository.dart';
 import 'package:jigsaw_puzzle/features/puzzle/engine/puzzle_session.dart';
 
+import '../support/catalog_fixture.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  final catalog = LevelCatalog.parse(File('assets/data/levels.json').readAsStringSync(), File('assets/data/collections.json').readAsStringSync());
+  final catalog = loadCatalogFromDisk();
   late AppDatabase db;
   late GameRepository repo;
   var now = DateTime(2026, 11, 10, 9);
@@ -64,6 +66,25 @@ void main() {
     expect(GameRepository.unlockedThrough(await progress(), 500), 1);
     await finishLevels(1, 3);
     expect(GameRepository.unlockedThrough(await progress(), 500), 4);
+  });
+
+  test('portrait levels unlock on their own track and lead to the next portrait level', () async {
+    final track = catalog.track(LevelOrientation.portrait);
+    final r = await repo.completeLevel(camp(track[0].id), runId: 1, seconds: 40, hints: 0);
+    expect(r.nextLevel, track[1].id);
+    final u = Unlocks(catalog, await progress());
+    expect(u.current[LevelOrientation.portrait], track[1].id);
+    expect(u.current[LevelOrientation.landscape], 1);
+    expect(GameRepository.unlockedThrough(await progress(), 500), 1);
+  });
+
+  test('finishing every portrait level in a partly filled collection pays the collection bonus', () async {
+    final c = catalog.collectionOf(catalog.track(LevelOrientation.portrait).first);
+    CompletionResult? last;
+    for (final l in catalog.levelsOf(c)) {
+      last = await repo.completeLevel(camp(l.id), runId: l.id, seconds: 30, hints: 0);
+    }
+    expect(last!.collectionCompleted, c.title);
   });
 
   test('ledger rejects duplicates and non-positive amounts', () async {

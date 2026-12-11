@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/services/app_services.dart';
 import '../../../core/widgets/common.dart';
+import '../../../data/levels/level_catalog.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -70,6 +71,25 @@ class SettingsScreen extends ConsumerWidget {
           child: Column(children: [
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show timer'), value: s.showTimer, onChanged: (v) => n.update(s.copyWith(showTimer: v))),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Rotation challenge'), subtitle: const Text('Pieces start turned. Applies to new puzzles.'), value: s.rotation, onChanged: (v) => n.update(s.copyWith(rotation: v))),
+          ]),
+        ),
+        heading('Puzzles'),
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Picture orientation', style: context.text.titleSmall),
+            const SizedBox(height: 4),
+            Text('Choose which puzzles are listed. Progress is kept for both.', style: context.text.bodySmall),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<OrientationFilter>(
+                key: const ValueKey('orientation-filter'),
+                showSelectedIcon: false,
+                segments: [for (final f in OrientationFilter.values) ButtonSegment(value: f, label: FittedBox(child: Text(f.label)))],
+                selected: {s.orientationFilter},
+                onSelectionChanged: (v) => n.update(s.copyWith(orientationFilter: v.first)),
+              ),
+            ),
           ]),
         ),
         heading('More'),

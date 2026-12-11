@@ -137,10 +137,10 @@ class StarRow extends StatelessWidget {
 
 enum LevelState { locked, current, completed, perfect }
 
-LevelState levelStateOf(int id, Map<int, ProgressRow> progress, int unlocked) {
-  final p = progress[id];
+LevelState levelStateOf(PuzzleLevel level, Unlocks unlocks) {
+  final p = unlocks.progress[level.id];
   if (p?.completed ?? false) return p!.bestStars == 3 ? LevelState.perfect : LevelState.completed;
-  return id == unlocked ? LevelState.current : LevelState.locked;
+  return unlocks.isCurrent(level) ? LevelState.current : LevelState.locked;
 }
 
 class LevelTile extends ConsumerWidget {
@@ -152,9 +152,7 @@ class LevelTile extends ConsumerWidget {
     final t = context.tokens;
     final progress = ref.watch(progressProvider).valueOrNull ?? const <int, ProgressRow>{};
     final favorites = ref.watch(favoritesProvider).valueOrNull ?? const <int>{};
-    final total = ref.watch(catalogProvider).levels.length;
-    final unlocked = GameRepository.unlockedThrough(progress, total);
-    final state = levelStateOf(level.id, progress, unlocked);
+    final state = levelStateOf(level, ref.watch(unlocksProvider));
     final locked = state == LevelState.locked;
     final row = progress[level.id];
     return GestureDetector(
@@ -172,6 +170,7 @@ class LevelTile extends ConsumerWidget {
               if (state == LevelState.completed || state == LevelState.perfect)
                 Positioned(right: 3, top: 3, child: CircleAvatar(radius: 9, backgroundColor: state == LevelState.perfect ? AppTokens.gold : AppTokens.success, child: const Icon(Icons.check_rounded, size: 12, color: Colors.white))),
               if (favorites.contains(level.id)) const Positioned(left: 3, top: 3, child: Icon(Icons.favorite_rounded, size: 15, color: Color(0xFFF4A6B9))),
+              if (level.isPortrait) const Positioned(left: 3, bottom: 3, child: CircleAvatar(radius: 9, backgroundColor: Color(0xAA2A2438), child: Icon(Icons.stay_current_portrait_rounded, size: 12, color: Colors.white))),
             ]),
           ),
           const SizedBox(height: 4),

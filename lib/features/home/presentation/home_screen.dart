@@ -26,9 +26,13 @@ class HomeScreen extends ConsumerWidget {
     final name = ref.watch(profileProvider).valueOrNull?.playerName ?? 'Puzzler';
     final t = context.tokens;
 
-    final currentId = GameRepository.unlockedThrough(progress, catalog.levels.length);
+    final visible = ref.watch(visibleCatalogProvider);
+    final unlocks = ref.watch(unlocksProvider);
+    final heroTrack = ref.watch(settingsProvider).orientationFilter == OrientationFilter.portrait ? LevelOrientation.portrait : LevelOrientation.landscape;
+    final currentId = unlocks.current[heroTrack] ?? unlocks.current[LevelOrientation.landscape] ?? 1;
     final current = catalog.level(currentId);
-    final completed = progress.values.where((p) => p.completed).length;
+    final completed = visible.levels.where((l) => progress[l.id]?.completed ?? false).length;
+    final total = visible.levels.isEmpty ? 1 : visible.levels.length;
     final today = repo.todayKey;
     final dailyDone = dailies.any((d) => d.date == today && d.completed);
     final daily = repo.dailyLevel(today);
@@ -68,9 +72,9 @@ class HomeScreen extends ConsumerWidget {
                     Text(current.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.text.titleLarge?.copyWith(color: Colors.white)),
                     const SizedBox(height: 8),
                     Row(children: [
-                      Expanded(child: ProgressBar(value: completed / catalog.levels.length, height: 7)),
+                      Expanded(child: ProgressBar(value: completed / total, height: 7)),
                       const SizedBox(width: 10),
-                      Text('$completed / ${catalog.levels.length}', style: context.text.labelSmall?.copyWith(color: Colors.white)),
+                      Text('$completed / $total', style: context.text.labelSmall?.copyWith(color: Colors.white)),
                     ]),
                     const SizedBox(height: 10),
                     Text(savedCurrent != null ? 'Continue playing  ›' : 'Play level  ›', style: context.text.titleMedium?.copyWith(color: Colors.white)),
@@ -133,9 +137,9 @@ class HomeScreen extends ConsumerWidget {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: catalog.collections.length,
+            itemCount: visible.collections.length,
             itemBuilder: (context, i) {
-              final c = catalog.collections[i];
+              final c = visible.collections[i];
               return Padding(
                 padding: const EdgeInsets.only(right: 10),
                 child: GestureDetector(

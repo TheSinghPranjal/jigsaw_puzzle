@@ -87,6 +87,7 @@ flutter:
     - assets/puzzle_images/collection_08_nature/
     - assets/puzzle_images/collection_09_easter/
     - assets/puzzle_images/collection_10_landscapes/
+    - assets/puzzle_images/portrait/
     - assets/audio/music/
     - assets/audio/sound_effects/
 

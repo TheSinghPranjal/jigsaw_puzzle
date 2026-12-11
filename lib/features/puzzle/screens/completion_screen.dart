@@ -67,7 +67,7 @@ class _CompletionScreenState extends ConsumerState<CompletionScreen> with Single
             const SizedBox(height: 14),
             ScaleTransition(
               scale: CurvedAnimation(parent: _anim, curve: const Interval(0, .3, curve: Curves.easeOutBack)),
-              child: AspectRatio(aspectRatio: 4 / 3, child: Art(level.image, radius: AppTokens.radiusL, cacheWidth: 1000)),
+              child: AspectRatio(aspectRatio: level.orientation.aspectRatio, child: Art(level.image, radius: AppTokens.radiusL, cacheWidth: 1000)),
             ),
             const SizedBox(height: 12),
             Text(r.setup.title, textAlign: TextAlign.center, style: context.text.titleLarge),

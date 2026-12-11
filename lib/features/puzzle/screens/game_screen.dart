@@ -240,7 +240,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
         insetPadding: const EdgeInsets.all(14),
         clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          InteractiveViewer(maxScale: 5, child: AspectRatio(aspectRatio: 4 / 3, child: Image.asset(widget.setup.level.image, fit: BoxFit.cover))),
+          InteractiveViewer(maxScale: 5, child: AspectRatio(aspectRatio: widget.setup.level.orientation.aspectRatio, child: Image.asset(widget.setup.level.image, fit: BoxFit.cover))),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Back to puzzle')),
         ]),
       ),
