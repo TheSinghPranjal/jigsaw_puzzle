@@ -9,6 +9,7 @@ import 'core/services/app_services.dart';
 import 'data/levels/level_catalog.dart';
 
 Future<void> main() async {
+
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final prefs = await SharedPreferences.getInstance();
